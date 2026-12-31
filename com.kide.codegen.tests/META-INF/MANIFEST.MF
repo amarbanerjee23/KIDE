@@ -7,4 +7,5 @@ Bundle-SymbolicName: com.kide.codegen.tests
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: com.kide.codegen;bundle-version="1.0.0",
  com.kide.knowledge;bundle-version="1.0.0",
+ com.google.gson,
  org.junit;bundle-version="[4.12.0,5.0.0)"

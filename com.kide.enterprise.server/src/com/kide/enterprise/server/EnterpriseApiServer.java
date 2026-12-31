@@ -531,6 +531,30 @@ public final class EnterpriseApiServer implements AutoCloseable {
                 return true;
             }
 
+            if (segments.length == 4
+                    && "interchange".equals(segments[2])
+                    && "diagrams".equals(segments[3])) {
+                p.authorization().requireModelRead(session, p.context());
+                if (!"POST".equals(request.getMethod())) {
+                    methodNotAllowed(response, callback, requestId);
+                } else {
+                    JsonObject input = readJsonObject(request);
+                    String exportedAt = optionalString(input, "exportedAt", clock.instant().toString());
+                    String saveStatus = optionalString(input, "saveStatus", "saved");
+                    var exporter = new com.kide.codegen.ProjectEngineeringDiagramService(p.models());
+                    var result = exporter.exportProject(
+                            p.context().project().id().value(),
+                            p.context().organization().id().value(),
+                            saveStatus,
+                            exportedAt);
+                    audit(p, session, requestId, "interchange.diagrams.export", "project",
+                            p.context().project().id().value(), AuditOutcome.SUCCESS, result.sha256());
+                    writeJson(response, callback, 200,
+                            gson.toJsonTree(result).getAsJsonObject());
+                }
+                return true;
+            }
+
             if (segments.length == 3 && "evidence".equals(segments[2])) {
                 p.authorization().requireEvidenceRead(session, p.context());
                 if (!"GET".equals(request.getMethod())) {

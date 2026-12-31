@@ -37,6 +37,7 @@ public final class ApiContractRegistry {
             new ApiOperation("synthesize", HttpMethod.POST, "/api/v1/projects/{projectId}/synthesis", "SynthesisRequest", "SynthesisResult"),
             new ApiOperation("reconfigure", HttpMethod.POST, "/api/v1/projects/{projectId}/reconfiguration", "ReconfigurationRequest", "ReconfigurationResult"),
             new ApiOperation("generate", HttpMethod.POST, "/api/v1/projects/{projectId}/generation", "GenerationRequest", "GenerationResult"),
+            new ApiOperation("exportEngineeringDiagrams", HttpMethod.POST, "/api/v1/projects/{projectId}/interchange/diagrams", "EngineeringDiagramExportRequest", "EngineeringDiagramExportResult"),
             new ApiOperation("listEvidence", HttpMethod.GET, "/api/v1/projects/{projectId}/evidence", "", "EvidenceList"),
             new ApiOperation("health", HttpMethod.GET, "/api/v1/health", "", "Health"),
             new ApiOperation("version", HttpMethod.GET, "/api/v1/version", "", "RuntimeVersion"));

@@ -20,7 +20,11 @@ public final class GenerationTargetRegistry {
     }
 
     public static GenerationTargetRegistry defaults() {
-        return new GenerationTargetRegistry(List.of(new JavaGenerationTarget()));
+        return new GenerationTargetRegistry(List.of(
+                new JavaGenerationTarget(),
+                new Ros2PythonGenerationTarget(),
+                new Iec61131StGenerationTarget(),
+                new ZettaNodeGenerationTarget()));
     }
 
     public GenerationTarget require(String id) {
