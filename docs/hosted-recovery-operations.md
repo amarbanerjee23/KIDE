@@ -130,8 +130,10 @@ The \`Hosted Runtime Health Watch\` workflow is opt-in. Set both GitHub
 repository variables \`KIDE_MONITOR_API_ORIGIN\` and
 \`KIDE_MONITOR_WEB_ORIGIN\` to known HTTPS service origins. It runs at
 minutes 13 and 43 of each hour on the repository default branch and fails
-on unsuccessful probes. **If variables are unset, the job is skipped; that is
-not successful monitoring.** GitHub Actions failure reporting is not an
+on unsuccessful probes. **If no monitor variables are set, scheduled runs skip
+all jobs (that is not successful monitoring), while manual \`workflow_dispatch\`
+runs and partial setups fail with exit code 2.** GitHub Actions failure
+reporting is not an
 incident paging/alerting integration. Set up independent Cloud Monitoring
 uptime checks, logs-based error alerts, 5xx/error-rate, storage capacity,
 write latency, CPU/memory, and an audited on-call response chain before GA.

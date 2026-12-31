@@ -111,6 +111,31 @@ def verify() -> list[str]:
     if 'if [[ -z "$API_ORIGIN" || -z "$WEB_ORIGIN" ]]' not in workflow or "exit 2" not in workflow:
         errors.append("unconfigured public Web/API monitor must not report success")
 
+    coverage_section = (
+        workflow.split("monitoring-coverage:", 1)[1]
+        if "monitoring-coverage:" in workflow
+        else ""
+    )
+    coverage_header = coverage_section.split("steps:", 1)[0]
+    coverage_if_lines = [
+        line.strip()
+        for line in coverage_header.splitlines()
+        if line.strip().startswith("if:")
+    ]
+    coverage_if = coverage_if_lines[0] if coverage_if_lines else ""
+    if not all(
+        clause in coverage_if
+        for clause in (
+            "github.event_name == 'workflow_dispatch'",
+            "vars.KIDE_MONITOR_API_ORIGIN != ''",
+            "vars.KIDE_MONITOR_WEB_ORIGIN != ''",
+            "vars.KIDE_MONITOR_AUTH_ENABLED == 'true'",
+        )
+    ):
+        errors.append(
+            "monitoring-coverage must gate unconfigured scheduled runs while still running on workflow_dispatch"
+        )
+
     build = read(files[5])
     for token in (
         "python3 scripts/verify_authenticated_monitor.py",

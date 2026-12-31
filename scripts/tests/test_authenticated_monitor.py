@@ -38,6 +38,22 @@ class AuthenticatedMonitorGovernanceTest(unittest.TestCase):
         ):
             self.assertTrue(any("must not report success" in e for e in monitor.verify()))
 
+    def test_monitoring_coverage_must_gate_unconfigured_scheduled_runs(self):
+        original = monitor.read
+        guard = (
+            "    if: ${{ github.event_name == 'workflow_dispatch' || "
+            "vars.KIDE_MONITOR_API_ORIGIN != '' || "
+            "vars.KIDE_MONITOR_WEB_ORIGIN != '' || "
+            "vars.KIDE_MONITOR_AUTH_ENABLED == 'true' }}\n"
+        )
+        self.assertIn(guard, original(".github/workflows/hosted-runtime-health.yml"))
+        with patch.object(
+            monitor, "read",
+            side_effect=lambda name: original(name).replace(guard, "")
+            if name == ".github/workflows/hosted-runtime-health.yml" else original(name),
+        ):
+            self.assertTrue(any("monitoring-coverage" in e for e in monitor.verify()))
+
     def test_deleting_real_xtext_probe_fails_governance(self):
         original = monitor.read
         with patch.object(

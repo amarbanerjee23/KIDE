@@ -101,6 +101,7 @@ jobs:
 
   monitoring-coverage:
     name: Report active monitoring coverage
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.KIDE_MONITOR_API_ORIGIN != '' || vars.KIDE_MONITOR_WEB_ORIGIN != '' || vars.KIDE_MONITOR_AUTH_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     env:
       API_ORIGIN: ${{ vars.KIDE_MONITOR_API_ORIGIN }}
