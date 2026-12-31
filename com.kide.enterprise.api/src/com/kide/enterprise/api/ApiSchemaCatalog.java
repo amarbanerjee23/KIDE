@@ -164,6 +164,17 @@ public final class ApiSchemaCatalog {
                         "krlModelId", "krlModelVersion", "krlRevision",
                         "knowledgeRevision", "knowledgeEtag", "synthesisFingerprint",
                         "manifestJson", "artifacts")));
+        add(schemas, schema("StatelessKrlGenerationRequest",
+                Map.of("path", s(), "source", s()),
+                Set.of("path", "source")));
+        add(schemas, schema("StatelessKrlGenerationResult",
+                Map.ofEntries(
+                        Map.entry("krlPath", s()), Map.entry("krlModelName", s()),
+                        Map.entry("toolchainVersion", s()), Map.entry("fingerprint", s()),
+                        Map.entry("targetVersions", o()), Map.entry("manifest", o()),
+                        Map.entry("manifestJson", s()), Map.entry("artifacts", a())),
+                Set.of("krlPath", "krlModelName", "toolchainVersion", "fingerprint",
+                        "targetVersions", "manifest", "manifestJson", "artifacts")));
         add(schemas, schema("EvidenceList",
                 Map.of("items", a(), "nextCursor", s()), Set.of("items")));
         add(schemas, schema("Health",

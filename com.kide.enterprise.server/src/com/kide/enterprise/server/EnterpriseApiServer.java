@@ -7,12 +7,15 @@ import java.net.URLDecoder;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.util.ArrayDeque;
 import java.util.Base64;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import org.eclipse.jetty.io.Content;
@@ -54,8 +57,12 @@ import com.kide.knowledge.ProjectKnowledgeService;
 import com.kide.knowledge.KnowledgeRevisionConflictException;
 import com.kide.synthesis.ProjectSynthesisException;
 import com.kide.synthesis.ProjectSynthesisService;
+import com.kide.codegen.GeneratedArtifact;
 import com.kide.codegen.GenerationException;
+import com.kide.codegen.GenerationHashes;
+import com.kide.codegen.GenerationOutput;
 import com.kide.codegen.ProjectGenerationService;
+import com.kide.codegen.StatelessKrlGenerationService;
 
 /**
  * Shared HTTP runtime for browser and service clients. It binds the PR20 API
@@ -69,6 +76,10 @@ public final class EnterpriseApiServer implements AutoCloseable {
     private static final int MAX_IMPORT_FILES = 256;
     private static final int MAX_IMPORT_FILE_BYTES = 2 * 1024 * 1024;
     private static final int MAX_IMPORT_TOTAL_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_STATELESS_KRL_PAYLOAD_BYTES =
+            StatelessKrlGenerationService.MAX_SOURCE_CHARACTERS;
+    private static final int KRL_RATE_LIMIT_PER_MINUTE = 60;
+    private static final long RATE_LIMIT_WINDOW_MILLIS = 60_000L;
 
     private final EnterpriseApiConfig config;
     private final Function<String, AuthenticatedSession> authenticator;
@@ -79,6 +90,10 @@ public final class EnterpriseApiServer implements AutoCloseable {
     private final ProjectKnowledgeService knowledge;
     private final ProjectSynthesisService synthesis;
     private final ProjectGenerationService generation;
+    private final StatelessKrlGenerationService statelessKrlGeneration =
+            new StatelessKrlGenerationService();
+    private final ConcurrentHashMap<String, Deque<Long>> krlRateLimits =
+            new ConcurrentHashMap<>();
     private final AuditLedger audit;
     private final Clock clock;
     private final Gson gson = new GsonBuilder().disableHtmlEscaping().create();
@@ -260,9 +275,13 @@ public final class EnterpriseApiServer implements AutoCloseable {
                 writeError(response, callback, requestId, 404, ApiErrorCode.NOT_FOUND,
                         "The requested API resource was not found.");
                 return true;
-            } catch (RequestTooLargeException e) {
+            } catch (RequestTooLargeException | StatelessKrlGenerationService.PayloadTooLargeException e) {
                 writeError(response, callback, requestId, 413, ApiErrorCode.TOO_LARGE,
                         "The request body is too large.");
+                return true;
+            } catch (RateLimitExceededException e) {
+                writeError(response, callback, requestId, 429, ApiErrorCode.RATE_LIMITED,
+                        "Rate limit exceeded for KRL code generation.");
                 return true;
             } catch (ModelRepositoryException | KnowledgeRepositoryException e) {
                 writeError(response, callback, requestId, 503, ApiErrorCode.SERVICE_UNAVAILABLE,
@@ -292,6 +311,21 @@ public final class EnterpriseApiServer implements AutoCloseable {
         String[] segments = java.util.Arrays.stream(relative.split("/"))
                 .filter(value -> !value.isEmpty())
                 .toArray(String[]::new);
+
+        if (segments.length == 2 && "krl".equals(segments[0]) && "generate".equals(segments[1])) {
+            if (!"POST".equals(request.getMethod())) {
+                methodNotAllowed(response, callback, requestId);
+                return true;
+            }
+            enforceKrlRateLimit(session.principal().id());
+            int maxBytes = Math.min(config.maxRequestBytes(), MAX_STATELESS_KRL_PAYLOAD_BYTES);
+            JsonObject input = readJsonObject(request, maxBytes);
+            String krlPath = optionalString(input, "path", "model.krl");
+            String krlSource = requiredString(input, "source");
+            GenerationOutput output = statelessKrlGeneration.generate(krlPath, krlSource);
+            writeJson(response, callback, 200, statelessKrlGenerationJson(krlPath, output));
+            return true;
+        }
 
         if (segments.length == 1 && "projects".equals(segments[0])) {
             if ("GET".equals(request.getMethod())) {
@@ -1071,9 +1105,13 @@ public final class EnterpriseApiServer implements AutoCloseable {
     }
 
     private JsonObject readJsonObject(Request request) {
+        return readJsonObject(request, config.maxRequestBytes());
+    }
+
+    private JsonObject readJsonObject(Request request, int maxBytes) {
         try (InputStream input = Content.Source.asInputStream(request)) {
-            byte[] body = input.readNBytes(config.maxRequestBytes() + 1);
-            if (body.length > config.maxRequestBytes()) {
+            byte[] body = input.readNBytes(maxBytes + 1);
+            if (body.length > maxBytes) {
                 throw new RequestTooLargeException();
             }
             String text = new String(body, StandardCharsets.UTF_8);
@@ -1084,6 +1122,53 @@ public final class EnterpriseApiServer implements AutoCloseable {
         } catch (java.io.IOException e) {
             throw new IllegalArgumentException("Request body could not be read");
         }
+    }
+
+    private void enforceKrlRateLimit(String principalId) {
+        long now = clock.millis();
+        Deque<Long> timestamps = krlRateLimits.computeIfAbsent(principalId, ignored -> new ArrayDeque<>());
+        synchronized (timestamps) {
+            long cutoff = now - RATE_LIMIT_WINDOW_MILLIS;
+            while (!timestamps.isEmpty() && timestamps.peekFirst() <= cutoff) {
+                timestamps.removeFirst();
+            }
+            if (timestamps.size() >= KRL_RATE_LIMIT_PER_MINUTE) {
+                throw new RateLimitExceededException();
+            }
+            timestamps.addLast(now);
+        }
+    }
+
+    private JsonObject statelessKrlGenerationJson(String krlPath, GenerationOutput output) {
+        JsonObject body = new JsonObject();
+        body.addProperty("krlPath", krlPath);
+        body.addProperty("krlModelName", output.manifest().krlModelName());
+        body.addProperty("toolchainVersion", output.manifest().toolchainVersion());
+        body.addProperty("fingerprint", output.manifest().fingerprint());
+        JsonObject targetVersions = new JsonObject();
+        output.manifest().targetVersions().forEach(targetVersions::addProperty);
+        body.add("targetVersions", targetVersions);
+        String manifestJson = output.manifest().toJson();
+        body.add("manifest", JsonParser.parseString(manifestJson).getAsJsonObject());
+        body.addProperty("manifestJson", manifestJson);
+        JsonArray artifacts = new JsonArray();
+        for (GeneratedArtifact artifact : output.artifacts()) {
+            byte[] bytes = artifact.bytes();
+            JsonObject item = new JsonObject();
+            item.addProperty("path", artifact.path());
+            item.addProperty("mediaType", artifact.mediaType());
+            item.addProperty("content", artifact.utf8());
+            item.addProperty("contentBase64", Base64.getEncoder().encodeToString(bytes));
+            item.addProperty("bytes", bytes.length);
+            item.addProperty("sha256", GenerationHashes.sha256(bytes));
+            item.addProperty("targetId", artifact.targetId());
+            item.addProperty("targetVersion", artifact.targetVersion());
+            item.addProperty("targetName", artifact.targetName());
+            item.addProperty("templateName", artifact.templateName());
+            artifacts.add(item);
+        }
+        body.add("artifacts", artifacts);
+        return body;
     }
 
     private void audit(
@@ -1247,6 +1332,10 @@ public final class EnterpriseApiServer implements AutoCloseable {
     }
 
     private static final class RequestTooLargeException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+    }
+
+    private static final class RateLimitExceededException extends RuntimeException {
         private static final long serialVersionUID = 1L;
     }
 }
