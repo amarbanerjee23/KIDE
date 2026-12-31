@@ -3,7 +3,6 @@ import {
   INITIAL,
   Registry,
   parseRawGrammar,
-  type IRawGrammar,
   type StateStack
 } from "vscode-textmate";
 import {
@@ -12,11 +11,63 @@ import {
   loadWASM
 } from "vscode-oniguruma";
 import onigWasmUrl from "vscode-oniguruma/release/onig.wasm?url";
-import { LANGUAGE_ASSETS, type LanguageAsset } from "./languageAssets";
+import { LANGUAGE_ASSETS } from "./languageAssets";
+import { classifyKeyword, grammarFor, tokenClass } from "./semanticPalette";
 
 let registration: Promise<void> | undefined;
+let themesDefined = false;
+
+export function defineKideMonacoThemes(): void {
+  if (themesDefined) return;
+  themesDefined = true;
+
+  monaco.editor.defineTheme("kide-light", {
+    base: "vs",
+    inherit: true,
+    rules: [
+      { token: "keyword.capability", foreground: "2B61C7", fontStyle: "bold" },
+      { token: "keyword.activity", foreground: "A46200", fontStyle: "bold" },
+      { token: "keyword.data", foreground: "1F7A52", fontStyle: "bold" },
+      { token: "keyword.structure", foreground: "606E85", fontStyle: "bold" },
+      { token: "keyword", foreground: "606E85", fontStyle: "bold" },
+      { token: "string", foreground: "1F7A52" },
+      { token: "number", foreground: "A46200" },
+      { token: "comment", foreground: "606E85", fontStyle: "italic" }
+    ],
+    colors: {
+      "editor.background": "#FFFFFF",
+      "editor.foreground": "#1F2430",
+      "editorLineNumber.foreground": "#606E85",
+      "editorLineNumber.activeForeground": "#5284E2",
+      "editorCursor.foreground": "#5284E2"
+    }
+  });
+
+  monaco.editor.defineTheme("kide-dark", {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "keyword.capability", foreground: "5284E2", fontStyle: "bold" },
+      { token: "keyword.activity", foreground: "E2982E", fontStyle: "bold" },
+      { token: "keyword.data", foreground: "3EA676", fontStyle: "bold" },
+      { token: "keyword.structure", foreground: "8A95A8", fontStyle: "bold" },
+      { token: "keyword", foreground: "8A95A8", fontStyle: "bold" },
+      { token: "string", foreground: "3EA676" },
+      { token: "number", foreground: "E2982E" },
+      { token: "comment", foreground: "8A95A8", fontStyle: "italic" }
+    ],
+    colors: {
+      "editor.background": "#141822",
+      "editor.foreground": "#E6EAF2",
+      "editorLineNumber.foreground": "#8A95A8",
+      "editorLineNumber.activeForeground": "#5284E2",
+      "editorCursor.foreground": "#5284E2"
+    }
+  });
+}
 
 export function ensureTextMateLanguageSupport(): Promise<void> {
+  defineKideMonacoThemes();
   if (!registration) registration = register();
   return registration;
 }
@@ -83,70 +134,4 @@ class TextMateState implements monaco.languages.IState {
   }
 }
 
-function grammarFor(asset: LanguageAsset): IRawGrammar {
-  const escaped = asset.keywords
-    .map((keyword) => keyword.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&"))
-    .join("|");
-  const raw = {
-    scopeName: asset.scope_name,
-    patterns: [
-      { include: "#comments" },
-      { include: "#strings" },
-      { include: "#numbers" },
-      { include: "#keywords" }
-    ],
-    repository: {
-      comments: {
-        patterns: [
-          { name: "comment.line.double-slash.kide", match: "//.*$" },
-          {
-            name: "comment.block.kide",
-            begin: "/\\*",
-            end: "\\*/"
-          }
-        ]
-      },
-      strings: {
-        patterns: [
-          {
-            name: "string.quoted.double.kide",
-            begin: "\"",
-            end: "\"",
-            patterns: [{ name: "constant.character.escape.kide", match: "\\\\." }]
-          },
-          {
-            name: "string.quoted.single.kide",
-            begin: "'",
-            end: "'",
-            patterns: [{ name: "constant.character.escape.kide", match: "\\\\." }]
-          }
-        ]
-      },
-      numbers: {
-        patterns: [
-          {
-            name: "constant.numeric.kide",
-            match: "(?<![A-Za-z0-9_])-?\\b(?:\\d+(?:\\.\\d+)?(?:[Ee]-?\\d+)?)\\b"
-          }
-        ]
-      },
-      keywords: {
-        patterns: escaped
-          ? [{ name: "keyword.control.kide", match: "\\b(?:" + escaped + ")\\b" }]
-          : []
-      }
-    }
-  };
-  return raw as unknown as IRawGrammar;
-}
-
-function tokenClass(scopes: string[]): string {
-  for (let index = scopes.length - 1; index >= 0; index -= 1) {
-    const scope = scopes[index];
-    if (scope.startsWith("comment")) return "comment";
-    if (scope.startsWith("string")) return "string";
-    if (scope.startsWith("constant.numeric")) return "number";
-    if (scope.startsWith("keyword")) return "keyword";
-  }
-  return "";
-}
+export const __test = { classifyKeyword, grammarFor, tokenClass };

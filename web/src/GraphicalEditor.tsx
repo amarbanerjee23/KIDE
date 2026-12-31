@@ -12,6 +12,7 @@ import {
   diagramTypeFor,
   type GlspState
 } from "./glspClient";
+import { semanticNodeClass } from "./semanticPalette";
 
 interface Props {
   gatewayOrigin: string;
@@ -337,8 +338,10 @@ export function GraphicalEditor({
             return (
               <g
                 key={node.id}
+                data-node-type={node.type}
                 className={[
                   "diagram-node",
+                  semanticNodeClass(node.type),
                   selectedId === node.id ? "selected-node" : "",
                   hasError ? "error-node" : "",
                   edgeSource === node.id ? "edge-source" : ""
@@ -477,4 +480,4 @@ function clamp(value: number, minimum: number, maximum: number): number {
   return Math.max(minimum, Math.min(maximum, value));
 }
 
-export const __test = { collectGraph, typeLabel };
+export const __test = { collectGraph, semanticNodeClass, typeLabel };

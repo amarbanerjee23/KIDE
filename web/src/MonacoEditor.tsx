@@ -3,6 +3,7 @@ import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
 import type { MonacoLspController } from "./monacoLsp";
 import type { MonacoWorkspace } from "./monacoWorkspace";
+import { defineKideMonacoThemes } from "./textmate";
 
 (self as unknown as {
   MonacoEnvironment?: { getWorker(): Worker };
@@ -17,7 +18,7 @@ interface Props {
   lsp?: MonacoLspController;
   readOnly?: boolean;
   revealRange?: monaco.Range;
-  theme?: "vs" | "vs-dark";
+  theme?: "vs" | "vs-dark" | "kide-light" | "kide-dark";
   onCursorChange?(line: number, column: number): void;
 }
 
@@ -28,7 +29,7 @@ export function MonacoEditor({
   lsp,
   readOnly = false,
   revealRange,
-  theme = "vs",
+  theme = "kide-light",
   onCursorChange
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -36,6 +37,7 @@ export function MonacoEditor({
 
   useEffect(() => {
     if (!host.current) return;
+    defineKideMonacoThemes();
     const model = workspace.ensure(path, value);
     const attachment = lsp?.attachModel(model);
     const instance = monaco.editor.create(host.current, {

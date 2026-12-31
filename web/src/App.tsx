@@ -3824,7 +3824,7 @@ export default function App() {
               workspace={workspace}
               lsp={lspController.current}
               revealRange={revealRange}
-              theme={theme === "dark" ? "vs-dark" : "vs"}
+              theme={theme === "dark" ? "kide-dark" : "kide-light"}
               onCursorChange={(line, column) => setCursorPosition({ line, column })}
             />
           )}
