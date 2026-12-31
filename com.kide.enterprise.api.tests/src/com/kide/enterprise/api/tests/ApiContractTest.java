@@ -53,6 +53,8 @@ public class ApiContractTest {
                 op.path().endsWith("/reconfiguration") && op.method() == HttpMethod.POST));
         assertTrue(operations.stream().anyMatch(op ->
                 op.path().endsWith("/generation") && op.method() == HttpMethod.POST));
+        assertTrue(operations.stream().anyMatch(op ->
+                op.path().equals("/api/v1/krl/generate") && op.method() == HttpMethod.POST));
         assertTrue(operations.stream().anyMatch(op -> op.path().contains("/evidence")));
         assertTrue(operations.stream().anyMatch(op -> op.path().contains("/collaboration/sessions")));
         assertTrue(operations.stream().anyMatch(op -> op.path().contains("/reviews/changesets")));

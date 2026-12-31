@@ -23,6 +23,7 @@ import com.kide.codegen.KrlGenerationService;
 import com.kide.codegen.KrlTemplateRenderer;
 import com.kide.codegen.ProjectKrlGenerationEngine;
 import com.kide.codegen.SemanticValue;
+import com.kide.codegen.StatelessKrlGenerationService;
 import com.kide.knowledge.KnowledgeDataset;
 import com.kide.knowledge.KnowledgeProvenance;
 import com.kide.knowledge.KnowledgeTerm;
@@ -136,6 +137,62 @@ public class SemanticCodeGenerationTest {
         } finally {
             deleteTree(project);
         }
+    }
+
+    @Test
+    public void statelessGenerationMatchesGoldenKrlOutput() {
+        String goldenKrl = """
+                knowledge GoldenKrl {
+                  namespace kide = "https://kide.dev/ontology/v1#";
+
+                  fact kide:Camera kide:providesCapability iri "urn:kide:capability:Observe";
+
+                  query FindObserve(capability: iri) {
+                    match ?device kide:providesCapability ?capability;
+                    select ?device;
+                  }
+
+                  template JavaBinding(name: string, resource: iri) for java
+                    body "public final class ${name} { public static final String RESOURCE = \\"${resource}\\"; }";
+
+                  target ObserveBinding type java {
+                    template JavaBinding;
+                    output "generated/ObserveBinding.java";
+                    bind name: string = string "ObserveBinding";
+                    bind resource: iri = query FindObserve(iri "urn:kide:capability:Observe").device;
+                  }
+                }
+                """;
+        var service = new StatelessKrlGenerationService();
+        GenerationOutput first = service.generate("golden.krl", goldenKrl);
+        GenerationOutput second = service.generate("golden.krl", goldenKrl);
+
+        assertEquals(first.manifest().fingerprint(), second.manifest().fingerprint());
+        assertEquals(1, first.artifacts().size());
+        GeneratedArtifact artifact = first.artifacts().get(0);
+        assertEquals("generated/ObserveBinding.java", artifact.path());
+        assertTrue(artifact.utf8().contains("public final class ObserveBinding"));
+        assertTrue(artifact.utf8().contains("https://kide.dev/ontology/v1#Camera"));
+        assertEquals("GoldenKrl", first.manifest().krlModelName());
+        assertEquals(1, first.manifest().artifacts().size());
+        assertEquals("generated/ObserveBinding.java", first.manifest().artifacts().get(0).path());
+    }
+
+    @Test
+    public void statelessGenerationRejectsOversizedPayload() {
+        var service = new StatelessKrlGenerationService();
+        String oversized = "x".repeat(StatelessKrlGenerationService.MAX_SOURCE_CHARACTERS + 1);
+        assertThrows(
+                StatelessKrlGenerationService.PayloadTooLargeException.class,
+                () -> service.generate("oversized.krl", oversized));
+    }
+
+    @Test
+    public void statelessGenerationRejectsNonKrlPath() {
+        var service = new StatelessKrlGenerationService();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.generate("not-krl.dml", "knowledge Bad {}"));
     }
 
     private static String validSource() {

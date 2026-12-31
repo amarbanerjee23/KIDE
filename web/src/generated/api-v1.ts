@@ -105,6 +105,15 @@ export const apiV1 = {
       responseSchema: "GenerationResult"
     };
   },
+  generateKrlStateless(): GeneratedApiCall {
+    return {
+      operationId: "generateKrlStateless",
+      method: "POST",
+      path: "/krl/generate",
+      requestSchema: "StatelessKrlGenerationRequest",
+      responseSchema: "StatelessKrlGenerationResult"
+    };
+  },
   getModel(projectId: string, modelId: string): GeneratedApiCall {
     return {
       operationId: "getModel",
