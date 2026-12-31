@@ -41,15 +41,30 @@ expressions. Missing or malformed placeholders fail generation.
 stable ID and version and converts one validated rendered template into a
 `GeneratedArtifact`.
 
-PR38 ships one maintained reference target:
+`GenerationTargetRegistry.defaults()` registers all four maintained targets:
 
-- target ID: `java`;
-- target version: `1`;
-- media type: Java source;
-- output is compile-qualified in packaged CI with `javac`.
+- target ID: `java` (version `1`, media type `text/x-java-source`, compile-qualified in CI with `javac`);
+- target ID: `ros2-python` (version `1`, `ament_python` ROS 2 Python package, syntax-checked with `py_compile`);
+- target ID: `iec61131-st` (version `1`, IEC 61131-3 Structured Text `FUNCTION_BLOCK` source);
+- target ID: `zetta-node` (version `1`, Zetta Node.js device driver package).
 
 Additional targets must register through `GenerationTargetRegistry`; they do not change
 KRL parser semantics.
+
+## Shared canonical IR for dual-runtime parity
+
+To guarantee identical deployment artifacts and standards interchange bundles across KIDE desktop
+and `KIDE-webapp-lovable`, both clients publish and validate:
+
+- `docs/schemas/kide.codegen-ir.v1.schema.json` (`kide.codegen-ir/1`) for multi-target controller
+  code generation via `CanonicalCodegenRenderer`;
+- `docs/schemas/kide.engineering-graph.v1.schema.json` (`kide.engineering-graph/1`) for AST SVG,
+  UML 2.5.1 XMI, SysML v2.0 textual packages, `kide.standard-model-trace/1` sidecars, and
+  `kide.engineering-diagrams/1` archive exports via `EngineeringDiagramBundle` and
+  `POST /api/v1/projects/{projectId}/exports/diagrams`.
+
+Standards projections are structural and traceability projections only and are never labeled as
+independently conformance-certified UML or SysML v2 baselines.
 
 ## Reproducibility and provenance
 

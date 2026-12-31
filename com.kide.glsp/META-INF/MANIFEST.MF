@@ -28,6 +28,7 @@ Require-Bundle: org.eclipse.core.runtime,
  com.kide.enterprise.identity;bundle-version="1.0.0",
  com.kide.enterprise.authorization;bundle-version="1.0.0",
  com.kide.enterprise.modelrepo;bundle-version="1.0.0",
+ com.kide.codegen;bundle-version="1.0.0",
  com.smr.activity;bundle-version="1.0.0",
  com.mncml;bundle-version="1.0.0"
 Export-Package: com.kide.glsp
