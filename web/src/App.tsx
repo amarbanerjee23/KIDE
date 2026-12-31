@@ -3022,7 +3022,7 @@ export default function App() {
                   <input
                     aria-label="Import project ZIP"
                     type="file"
-                    accept=".zip,application/zip"
+                    accept=".zip,application/zip,.json,application/json"
                     onChange={(event) => void importArchive(event)}
                   />
                 </label>
@@ -3760,7 +3760,7 @@ export default function App() {
                     <input
                       aria-label="Open local project ZIP"
                       type="file"
-                      accept=".zip,application/zip"
+                      accept=".zip,application/zip,.json,application/json"
                       onChange={(event) => void importArchive(event)}
                     />
                   </label>
