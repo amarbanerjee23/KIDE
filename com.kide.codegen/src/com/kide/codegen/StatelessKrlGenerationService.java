@@ -45,7 +45,7 @@ public final class StatelessKrlGenerationService {
     }
 
     public GenerationOutput generate(String krlPath, String krlSource) {
-        return generate(krlPath, krlSource, emptyKnowledge());
+        return generate(krlPath, krlSource, null);
     }
 
     public GenerationOutput generate(
@@ -147,7 +147,7 @@ public final class StatelessKrlGenerationService {
                         "urn:kide:stateless:krl",
                         "KIDE",
                         "kide-stateless-codegen",
-                        0L,
+                        1L,
                         "INTERNAL"),
                 List.of());
     }
