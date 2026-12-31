@@ -96,6 +96,15 @@ export const apiV1 = {
       responseSchema: "KnowledgeTraceList"
     };
   },
+  exportEngineeringDiagrams(projectId: string): GeneratedApiCall {
+    return {
+      operationId: "exportEngineeringDiagrams",
+      method: "POST",
+      path: `/projects/${segment(projectId)}/interchange/diagrams`,
+      requestSchema: "EngineeringDiagramExportRequest",
+      responseSchema: "EngineeringDiagramExportResult"
+    };
+  },
   generate(projectId: string): GeneratedApiCall {
     return {
       operationId: "generate",

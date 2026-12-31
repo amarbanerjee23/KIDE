@@ -164,6 +164,13 @@ public final class ApiSchemaCatalog {
                         "krlModelId", "krlModelVersion", "krlRevision",
                         "knowledgeRevision", "knowledgeEtag", "synthesisFingerprint",
                         "manifestJson", "artifacts")));
+        add(schemas, schema("EngineeringDiagramExportRequest",
+                Map.of("exportedAt", s(), "saveStatus", s()),
+                Set.of()));
+        add(schemas, schema("EngineeringDiagramExportResult",
+                Map.of("format", s(), "filename", s(), "sha256", s(),
+                        "bundleBase64", s(), "manifestJson", s()),
+                Set.of("format", "filename", "sha256", "bundleBase64", "manifestJson")));
         add(schemas, schema("EvidenceList",
                 Map.of("items", a(), "nextCursor", s()), Set.of("items")));
         add(schemas, schema("Health",
